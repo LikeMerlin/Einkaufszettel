@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Einkaufszettel</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Einkauf">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1c1a" media="(prefers-color-scheme: dark)">
+<style>
+:root{--bg:#faf8f4;--card:#fff;--ink:#2a2a28;--mute:#8a8a84;--acc:#2f7d5b;--line:#e8e4dc}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1c1a;--card:#262624;--ink:#eeeee8;--mute:#8d8d86;--acc:#5fc79a;--line:#383835}}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0 auto;background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,-apple-system,sans-serif;max-width:560px;
+ padding:calc(16px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
+ -webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{display:flex;justify-content:space-between;align-items:baseline;margin:4px 2px 14px}
+h1{font-size:26px;margin:0}
+#count{color:var(--mute);font-size:15px}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:0 2px 18px}
+#fill{height:100%;width:0;background:var(--acc);transition:width .25s}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:14px;overflow:hidden}
+h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:0;padding:12px 16px 6px}
+label{display:flex;gap:14px;align-items:center;padding:13px 16px;border-top:1px solid var(--line);cursor:pointer;-webkit-tap-highlight-color:transparent}
+h2+label{border-top:0}
+label input{appearance:none;-webkit-appearance:none;flex:none;width:26px;height:26px;border:2px solid var(--mute);border-radius:8px;margin:0;display:grid;place-content:center}
+label input:checked{background:var(--acc);border-color:var(--acc)}
+label input:checked::after{content:"";width:6px;height:12px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+label span{flex:1}
+label small{color:var(--mute);display:block;font-size:14px}
+label input:checked+span{text-decoration:line-through;color:var(--mute)}
+button{width:100%;padding:13px;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:12px;font:inherit;cursor:pointer}
+form{display:flex;gap:8px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px}
+form h2{flex:1 0 100%;padding:0 4px 2px}
+form input,form select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px;min-width:0;-webkit-user-select:text;user-select:text}
+form input{flex:1 1 100%}
+form select{flex:1 1 0}
+form button{width:auto;flex:none;background:var(--acc);color:#fff;border:0;padding:11px 18px}
+.del{width:auto;border:0;background:none;color:var(--mute);font-size:24px;line-height:1;padding:0 4px}
+</style>
+</head>
+<body>
+<header><h1>Einkaufszettel</h1><span id="count"></span></header>
+<div class="bar"><div id="fill"></div></div>
+<main id="list"></main>
+<form id="add"><h2>Artikel hinzufügen</h2><input id="name" placeholder="Artikel eingeben" autocomplete="off" enterkeyhint="done"><select id="cat" aria-label="Bereich"></select><button type="submit">Hinzufügen</button></form>
+<button id="reset" type="button">Neuer Einkauf: alle Haken entfernen</button>
+<script>
+var DATA=[
+["Obst & Gemüse",[["5 Bananen"],["Trauben"],["Kopfsalat"],["Gurke"]]],
+["Brot & Backwaren",[["Knäckebrot glutenfrei"],["Milchbrötchen"],["Ciabatta"],["Brot"],["Frische Hefe"]]],
+["Tiefkühl",[["K-CLASSIC Crinkles, Pommes im Wellenschnitt","XTRA heute: -120 Punkte"],["NUII oder LOTUS BISCOFF Eis","XTRA heute: -230 Punkte"]]],
+["Frischetheke & Wurst",[["Fleisch","Hackfleisch, Putenbrust"],["Frischetheke: Fleisch, Fisch, Wurst, Käse, Antipasti","XTRA heute: -20 % (außer Artikel in Aktion)"],["Wurst"],["K-CLASSIC Kochschinken und Geflügelbrust","XTRA heute: -20 %"]]],
+["Kühlregal",[["Milch"],["Buttermilch"],["Butter"],["Sahne","3 Packungen"],["Joghurt Erdbeer-Stracciatella"],["Feta","3 Packungen"],["Ofenkäse"],["Leerdamer Käse"],["APOSTELS Zaziki","XTRA heute: -25 %"],["CHOVI Allioli","XTRA heute: -20 %"],["K-TO GO Couscoussalat Paprika & Kräuter","XTRA heute: -20 %"]]],
+["Nüsse & Süßwaren",[["Bio-Nüsse, -Kerne und -Trockenfrüchte","XTRA heute: -20 % (außer Backwaren-Abteilung)"],["Lebkuchen und weihnachtliche Süßwaren","XTRA heute: -20 % (außer Spekulatius, Adventskalender, Ferrero)"]]],
+["Haushalt & Drogerie",[["Waschmittel"],["Frisch Aloe Vera"],["Toilettenpapier"]]],
+["Katzenfutter",[["Nass: Gourmet","Kaninchen, Pute"],["Trocken: Felix Crispies"]]],
+["Kasse",[["KAUFLAND MOBIL Starterpaket","XTRA heute: 1 für 2,99 €"]]]
+];
+// Alles wird nur auf dem Gerät gespeichert (localStorage).
+var KEY="einkauf-haken",CK="einkauf-eigene",state={},custom=[];
+try{state=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
+try{custom=JSON.parse(localStorage.getItem(CK)||"[]")}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+function saveC(){try{localStorage.setItem(CK,JSON.stringify(custom))}catch(e){}}
+var list=document.getElementById("list"),n=0,secs={},sel=document.getElementById("cat");
+function addRow(s,it,c){
+ var id=(c?"+"+c.cat+"/":"")+it[0],l=document.createElement("label"),cb=document.createElement("input"),t=document.createElement("span");
+ cb.type="checkbox";cb.checked=!!state[id];n++;
+ t.textContent=it[0];
+ if(it[1]){var sm=document.createElement("small");sm.textContent=it[1];t.appendChild(sm)}
+ cb.onchange=function(){state[id]=cb.checked;save();upd()};
+ l.appendChild(cb);l.appendChild(t);
+ if(c){var x=document.createElement("button");x.type="button";x.className="del";x.textContent="×";x.setAttribute("aria-label","Entfernen");
+  x.onclick=function(e){e.preventDefault();custom=custom.filter(function(y){return y!==c});saveC();delete state[id];save();l.remove();n--;upd()};
+  l.appendChild(x)}
+ s.appendChild(l);
+}
+DATA.forEach(function(g){
+ var s=document.createElement("section"),h=document.createElement("h2");h.textContent=g[0];s.appendChild(h);
+ g[1].forEach(function(it){addRow(s,it)});
+ list.appendChild(s);secs[g[0]]=s;
+ var o=document.createElement("option");o.textContent=g[0];sel.appendChild(o);
+});
+custom.forEach(function(c){if(secs[c.cat])addRow(secs[c.cat],[c.name],c)});
+function upd(){
+ var d=list.querySelectorAll("input:checked").length;
+ document.getElementById("count").textContent=d+" von "+n;
+ document.getElementById("fill").style.width=(n?100*d/n:0)+"%";
+}
+document.getElementById("add").onsubmit=function(e){
+ e.preventDefault();
+ var inp=document.getElementById("name"),v=inp.value.trim();
+ if(!v)return;
+ var c={cat:sel.value,name:v};custom.push(c);saveC();addRow(secs[c.cat],[v],c);inp.value="";inp.blur();upd();
+};
+document.getElementById("reset").onclick=function(){
+ if(!confirm("Alle Haken entfernen?"))return;
+ state={};save();list.querySelectorAll("input").forEach(function(c){c.checked=false});upd();
+};
+upd();
+if("serviceWorker" in navigator&&location.protocol!=="file:"){navigator.serviceWorker.register("sw.js").catch(function(){})}
+</script>
+</body>
+</html>
