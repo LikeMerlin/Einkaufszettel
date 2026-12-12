@@ -54,6 +54,18 @@ details h2{padding-top:14px}
 .dbrow{display:flex;align-items:center;gap:10px;padding:9px 16px;border-top:1px solid var(--line)}
 .dbrow span{flex:1}
 .dbrow .del{color:var(--warn)}
+.ph{flex:none;width:46px;height:46px;border-radius:10px;border:1px dashed var(--line);background:var(--bg) center/cover no-repeat;display:grid;place-content:center;color:var(--mute);margin:0;padding:0}
+.ph svg{width:22px;height:22px;opacity:.6}
+.ph.has{border:0}
+.ph.has svg{display:none}
+.dbrow .ph{width:36px;height:36px}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));z-index:9}
+#ov.on{display:flex}
+#ov img{max-width:100%;max-height:65vh;border-radius:14px}
+#ov p{color:#fff;margin:0;font-size:19px;text-align:center}
+#ov div{display:flex;gap:10px;width:100%;max-width:420px}
+#ov button{margin:0;flex:1}
+#ov .warn{color:var(--warn)}
 </style>
 </head>
 <body>
@@ -63,6 +75,8 @@ details h2{padding-top:14px}
 <form id="add"><h2>Neuer Artikel</h2><input id="name" placeholder="Artikel eingeben" autocomplete="off" enterkeyhint="done"><select id="cat" aria-label="Bereich"></select><button type="submit">Hinzufügen</button><p>Kommt auf die Liste und in die Datenbank.</p></form>
 <button id="reset" type="button">Neuer Einkauf: alle Haken entfernen</button>
 <details id="db"><summary>Datenbank bearbeiten</summary><div id="dbl"></div></details>
+<div id="ov" role="dialog" aria-modal="true"><p id="ovt"></p><img id="ovi" alt=""><div><button id="ovn" type="button">Neues Foto</button><button id="ovd" type="button" class="warn">Foto löschen</button></div><div><button id="ovc" type="button">Schließen</button></div></div>
+<input id="file" type="file" accept="image/*" hidden>
 <script>
 // Startbestand der Datenbank (nur beim allerersten Start).
 var CATS=["Obst & Gemüse","Brot & Backwaren","Tiefkühl","Frischetheke & Wurst","Kühlregal","Nüsse & Süßwaren","Haushalt & Drogerie","Katzenfutter","Kasse"];
@@ -91,6 +105,43 @@ if(!db||!db.items){
  save();
 }
 function save(){try{localStorage.setItem(DBK,JSON.stringify(db))}catch(e){}}
+// Fotos: IndexedDB (localStorage ist für Bilder zu klein). PH[id] = Bild als data-URL.
+var PH={},idb=null;
+function idbOpen(cb){
+ try{var r=indexedDB.open("einkauf-fotos",1);
+  r.onupgradeneeded=function(){r.result.createObjectStore("f")};
+  r.onsuccess=function(){idb=r.result;var t=idb.transaction("f").objectStore("f"),c=t.openCursor();
+   c.onsuccess=function(){var k=c.result;if(k){PH[k.key]=k.value;k.continue()}else cb()};c.onerror=function(){cb()}};
+  r.onerror=function(){cb()};
+ }catch(e){cb()}
+}
+function phPut(id,v){if(v)PH[id]=v;else delete PH[id];if(!idb)return;try{var s=idb.transaction("f","readwrite").objectStore("f");v?s.put(v,id):s.delete(id)}catch(e){}}
+// Foto verkleinern: längste Seite 480 px, JPEG.
+function shrink(file,cb){
+ var u=URL.createObjectURL(file),im=new Image();
+ im.onload=function(){var m=480,w=im.naturalWidth,h=im.naturalHeight,k=Math.min(1,m/Math.max(w,h)),c=document.createElement("canvas");
+  c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);cb(c.toDataURL("image/jpeg",0.72))};
+ im.onerror=function(){URL.revokeObjectURL(u);alert("Das Foto konnte nicht gelesen werden.")};
+ im.src=u;
+}
+var fileIn=document.getElementById("file"),photoFor=null;
+fileIn.onchange=function(){var f=fileIn.files[0],i=photoFor;fileIn.value="";if(!f||!i)return;shrink(f,function(d){phPut(i.id,d);closeOv();render()})};
+function askPhoto(i){photoFor=i;fileIn.click()}
+var ov=document.getElementById("ov"),ovItem=null;
+function openOv(i){ovItem=i;document.getElementById("ovt").textContent=i.name;document.getElementById("ovi").src=PH[i.id];ov.classList.add("on")}
+function closeOv(){ov.classList.remove("on");ovItem=null}
+document.getElementById("ovc").onclick=closeOv;
+ov.onclick=function(e){if(e.target===ov)closeOv()};
+document.getElementById("ovn").onclick=function(){askPhoto(ovItem)};
+document.getElementById("ovd").onclick=function(){if(!confirm("Foto löschen?"))return;phPut(ovItem.id,null);closeOv();render()};
+var CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+function phBtn(i){
+ var b=el("button","ph"+(PH[i.id]?" has":""));b.type="button";b.innerHTML=CAM;
+ if(PH[i.id])b.style.backgroundImage="url("+PH[i.id]+")";
+ b.setAttribute("aria-label",PH[i.id]?"Foto von "+i.name+" ansehen":"Foto für "+i.name+" aufnehmen");
+ b.onclick=function(e){e.preventDefault();e.stopPropagation();PH[i.id]?openOv(i):askPhoto(i)};
+ return b;
+}
 function el(t,cls,txt){var e=document.createElement(t);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function sortDe(a,b){return a.name.localeCompare(b.name,"de",{sensitivity:"base"})}
 var list=document.getElementById("list"),sel=document.getElementById("cat"),dbl=document.getElementById("dbl");
@@ -108,7 +159,7 @@ function render(){
    cb.onchange=function(){i.done=cb.checked;save();upd()};
    x.type="button";x.setAttribute("aria-label",i.name+" von der Liste nehmen");
    x.onclick=function(e){e.preventDefault();i.on=false;i.done=false;save();render()};
-   l.appendChild(cb);l.appendChild(t);l.appendChild(x);s.appendChild(l);
+   l.appendChild(cb);l.appendChild(phBtn(i));l.appendChild(t);l.appendChild(x);s.appendChild(l);
   });
   var off=items.filter(function(i){return !i.on}).sort(sortDe),p=el("select","pick");
   p.setAttribute("aria-label",c+": Artikel aus der Datenbank hinzufügen");
@@ -130,9 +181,9 @@ function renderDb(){
   dbl.appendChild(el("h2",null,c));
   items.forEach(function(i){
    var r=el("div","dbrow"),x=el("button","del","×");
-   r.appendChild(el("span",null,i.name));
+   r.appendChild(phBtn(i));r.appendChild(el("span",null,i.name));
    x.type="button";x.setAttribute("aria-label",i.name+" aus der Datenbank löschen");
-   x.onclick=function(){if(!confirm("„"+i.name+"“ endgültig aus der Datenbank löschen?"))return;db.items=db.items.filter(function(y){return y!==i});save();render()};
+   x.onclick=function(){if(!confirm("„"+i.name+"“ endgültig aus der Datenbank löschen?"))return;db.items=db.items.filter(function(y){return y!==i});phPut(i.id,null);save();render()};
    r.appendChild(x);dbl.appendChild(r);
   });
  });
@@ -154,7 +205,7 @@ document.getElementById("reset").onclick=function(){
  if(!confirm("Neuer Einkauf: Alle Haken entfernen? Die Artikel bleiben als Vorschlag auf der Liste, nicht Benötigtes mit × entfernen."))return;
  db.items.forEach(function(i){i.done=false});save();render();
 };
-render();
+idbOpen(render);
 if("serviceWorker" in navigator&&location.protocol!=="file:"){navigator.serviceWorker.register("sw.js").catch(function(){})}
 </script>
 </body>
