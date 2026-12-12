@@ -14,8 +14,8 @@
 <meta name="theme-color" content="#faf8f4" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1c1c1a" media="(prefers-color-scheme: dark)">
 <style>
-:root{--bg:#faf8f4;--card:#fff;--ink:#2a2a28;--mute:#8a8a84;--acc:#2f7d5b;--line:#e8e4dc}
-@media(prefers-color-scheme:dark){:root{--bg:#1c1c1a;--card:#262624;--ink:#eeeee8;--mute:#8d8d86;--acc:#5fc79a;--line:#383835}}
+:root{--bg:#faf8f4;--card:#fff;--ink:#2a2a28;--mute:#8a8a84;--acc:#2f7d5b;--line:#e8e4dc;--warn:#b3412e}
+@media(prefers-color-scheme:dark){:root{--bg:#1c1c1a;--card:#262624;--ink:#eeeee8;--mute:#8d8d86;--acc:#5fc79a;--line:#383835;--warn:#e07a63}}
 *{box-sizing:border-box}
 html{background:var(--bg)}
 body{margin:0 auto;background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,-apple-system,sans-serif;max-width:560px;
@@ -37,76 +37,124 @@ label input:checked::after{content:"";width:6px;height:12px;border:solid #fff;bo
 label span{flex:1}
 label small{color:var(--mute);display:block;font-size:14px}
 label input:checked+span{text-decoration:line-through;color:var(--mute)}
-button{width:100%;padding:13px;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:12px;font:inherit;cursor:pointer}
+button{width:100%;padding:13px;border:1px solid var(--line);background:var(--card);color:var(--mute);border-radius:12px;font:inherit;cursor:pointer;margin-bottom:10px}
+.del{width:auto;border:0;background:none;color:var(--mute);font-size:26px;line-height:1;padding:0 4px;margin:0}
+.pick{display:block;width:calc(100% - 24px);margin:4px 12px 12px;font:inherit;font-size:16px;color:var(--acc);background:var(--bg);border:1px dashed var(--line);border-radius:10px;padding:10px}
+.pick:disabled{color:var(--mute)}
 form{display:flex;gap:8px;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:14px}
 form h2{flex:1 0 100%;padding:0 4px 2px}
 form input,form select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px;min-width:0;-webkit-user-select:text;user-select:text}
 form input{flex:1 1 100%}
 form select{flex:1 1 0}
-form button{width:auto;flex:none;background:var(--acc);color:#fff;border:0;padding:11px 18px}
-.del{width:auto;border:0;background:none;color:var(--mute);font-size:24px;line-height:1;padding:0 4px}
+form button{width:auto;flex:none;background:var(--acc);color:#fff;border:0;padding:11px 18px;margin:0}
+form p{flex:1 0 100%;margin:0 4px;color:var(--mute);font-size:14px}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:14px;overflow:hidden}
+summary{padding:13px 16px;color:var(--mute);cursor:pointer}
+details h2{padding-top:14px}
+.dbrow{display:flex;align-items:center;gap:10px;padding:9px 16px;border-top:1px solid var(--line)}
+.dbrow span{flex:1}
+.dbrow .del{color:var(--warn)}
 </style>
 </head>
 <body>
 <header><h1>Einkaufszettel</h1><span id="count"></span></header>
 <div class="bar"><div id="fill"></div></div>
 <main id="list"></main>
-<form id="add"><h2>Artikel hinzufügen</h2><input id="name" placeholder="Artikel eingeben" autocomplete="off" enterkeyhint="done"><select id="cat" aria-label="Bereich"></select><button type="submit">Hinzufügen</button></form>
+<form id="add"><h2>Neuer Artikel</h2><input id="name" placeholder="Artikel eingeben" autocomplete="off" enterkeyhint="done"><select id="cat" aria-label="Bereich"></select><button type="submit">Hinzufügen</button><p>Kommt auf die Liste und in die Datenbank.</p></form>
 <button id="reset" type="button">Neuer Einkauf: alle Haken entfernen</button>
+<details id="db"><summary>Datenbank bearbeiten</summary><div id="dbl"></div></details>
 <script>
-var DATA=[
+// Startbestand der Datenbank (nur beim allerersten Start).
+var CATS=["Obst & Gemüse","Brot & Backwaren","Tiefkühl","Frischetheke & Wurst","Kühlregal","Nüsse & Süßwaren","Haushalt & Drogerie","Katzenfutter","Kasse"];
+var SEED=[
 ["Obst & Gemüse",[["5 Bananen"],["Trauben"],["Kopfsalat"],["Gurke"]]],
 ["Brot & Backwaren",[["Knäckebrot glutenfrei"],["Milchbrötchen"],["Ciabatta"],["Brot"],["Frische Hefe"]]],
-["Tiefkühl",[["K-CLASSIC Crinkles, Pommes im Wellenschnitt","XTRA heute: -120 Punkte"],["NUII oder LOTUS BISCOFF Eis","XTRA heute: -230 Punkte"]]],
-["Frischetheke & Wurst",[["Fleisch","Hackfleisch, Putenbrust"],["Frischetheke: Fleisch, Fisch, Wurst, Käse, Antipasti","XTRA heute: -20 % (außer Artikel in Aktion)"],["Wurst"],["K-CLASSIC Kochschinken und Geflügelbrust","XTRA heute: -20 %"]]],
-["Kühlregal",[["Milch"],["Buttermilch"],["Butter"],["Sahne","3 Packungen"],["Joghurt Erdbeer-Stracciatella"],["Feta","3 Packungen"],["Ofenkäse"],["Leerdamer Käse"],["APOSTELS Zaziki","XTRA heute: -25 %"],["CHOVI Allioli","XTRA heute: -20 %"],["K-TO GO Couscoussalat Paprika & Kräuter","XTRA heute: -20 %"]]],
-["Nüsse & Süßwaren",[["Bio-Nüsse, -Kerne und -Trockenfrüchte","XTRA heute: -20 % (außer Backwaren-Abteilung)"],["Lebkuchen und weihnachtliche Süßwaren","XTRA heute: -20 % (außer Spekulatius, Adventskalender, Ferrero)"]]],
+["Tiefkühl",[["K-CLASSIC Crinkles, Pommes im Wellenschnitt"],["NUII oder LOTUS BISCOFF Eis"]]],
+["Frischetheke & Wurst",[["Fleisch","Hackfleisch, Putenbrust"],["Frischetheke: Fleisch, Fisch, Wurst, Käse, Antipasti"],["Wurst"],["K-CLASSIC Kochschinken und Geflügelbrust"]]],
+["Kühlregal",[["Milch"],["Buttermilch"],["Butter"],["Sahne","3 Packungen"],["Joghurt Erdbeer-Stracciatella"],["Feta","3 Packungen"],["Ofenkäse"],["Leerdamer Käse"],["APOSTELS Zaziki"],["CHOVI Allioli"],["K-TO GO Couscoussalat Paprika & Kräuter"]]],
+["Nüsse & Süßwaren",[["Bio-Nüsse, -Kerne und -Trockenfrüchte"],["Lebkuchen und weihnachtliche Süßwaren"]]],
 ["Haushalt & Drogerie",[["Waschmittel"],["Frisch Aloe Vera"],["Toilettenpapier"]]],
 ["Katzenfutter",[["Nass: Gourmet","Kaninchen, Pute"],["Trocken: Felix Crispies"]]],
-["Kasse",[["KAUFLAND MOBIL Starterpaket","XTRA heute: 1 für 2,99 €"]]]
+["Kasse",[["KAUFLAND MOBIL Starterpaket"]]]
 ];
-// Alles wird nur auf dem Gerät gespeichert (localStorage).
-var KEY="einkauf-haken",CK="einkauf-eigene",state={},custom=[];
-try{state=JSON.parse(localStorage.getItem(KEY)||"{}")}catch(e){}
-try{custom=JSON.parse(localStorage.getItem(CK)||"[]")}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
-function saveC(){try{localStorage.setItem(CK,JSON.stringify(custom))}catch(e){}}
-var list=document.getElementById("list"),n=0,secs={},sel=document.getElementById("cat");
-function addRow(s,it,c){
- var id=(c?"+"+c.cat+"/":"")+it[0],l=document.createElement("label"),cb=document.createElement("input"),t=document.createElement("span");
- cb.type="checkbox";cb.checked=!!state[id];n++;
- t.textContent=it[0];
- if(it[1]){var sm=document.createElement("small");sm.textContent=it[1];t.appendChild(sm)}
- cb.onchange=function(){state[id]=cb.checked;save();upd()};
- l.appendChild(cb);l.appendChild(t);
- if(c){var x=document.createElement("button");x.type="button";x.className="del";x.textContent="×";x.setAttribute("aria-label","Entfernen");
-  x.onclick=function(e){e.preventDefault();custom=custom.filter(function(y){return y!==c});saveC();delete state[id];save();l.remove();n--;upd()};
-  l.appendChild(x)}
- s.appendChild(l);
+// Alles bleibt nur auf diesem Gerät (localStorage).
+// db.items: {id, cat, name, note, on (auf der Liste), done (abgehakt)}
+var DBK="einkauf-db",db=null;
+try{db=JSON.parse(localStorage.getItem(DBK)||"null")}catch(e){}
+if(!db||!db.items){
+ db={next:1,items:[]};
+ var old={},extra=[];
+ try{old=JSON.parse(localStorage.getItem("einkauf-haken")||"{}")}catch(e){}
+ try{extra=JSON.parse(localStorage.getItem("einkauf-eigene")||"[]")}catch(e){}
+ SEED.forEach(function(g){g[1].forEach(function(it){db.items.push({id:db.next++,cat:g[0],name:it[0],note:it[1]||"",on:true,done:!!old[it[0]]})})});
+ extra.forEach(function(c){if(CATS.indexOf(c.cat)>=0)db.items.push({id:db.next++,cat:c.cat,name:c.name,note:"",on:true,done:!!old["+"+c.cat+"/"+c.name]})});
+ save();
 }
-DATA.forEach(function(g){
- var s=document.createElement("section"),h=document.createElement("h2");h.textContent=g[0];s.appendChild(h);
- g[1].forEach(function(it){addRow(s,it)});
- list.appendChild(s);secs[g[0]]=s;
- var o=document.createElement("option");o.textContent=g[0];sel.appendChild(o);
-});
-custom.forEach(function(c){if(secs[c.cat])addRow(secs[c.cat],[c.name],c)});
+function save(){try{localStorage.setItem(DBK,JSON.stringify(db))}catch(e){}}
+function el(t,cls,txt){var e=document.createElement(t);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function sortDe(a,b){return a.name.localeCompare(b.name,"de",{sensitivity:"base"})}
+var list=document.getElementById("list"),sel=document.getElementById("cat"),dbl=document.getElementById("dbl");
+CATS.forEach(function(c){sel.appendChild(el("option",null,c))});
+
+function render(){
+ list.textContent="";
+ CATS.forEach(function(c){
+  var s=el("section"),items=db.items.filter(function(i){return i.cat===c});
+  s.appendChild(el("h2",null,c));
+  items.filter(function(i){return i.on}).forEach(function(i){
+   var l=el("label"),cb=el("input"),t=el("span",null,i.name),x=el("button","del","×");
+   cb.type="checkbox";cb.checked=i.done;
+   if(i.note)t.appendChild(el("small",null,i.note));
+   cb.onchange=function(){i.done=cb.checked;save();upd()};
+   x.type="button";x.setAttribute("aria-label",i.name+" von der Liste nehmen");
+   x.onclick=function(e){e.preventDefault();i.on=false;i.done=false;save();render()};
+   l.appendChild(cb);l.appendChild(t);l.appendChild(x);s.appendChild(l);
+  });
+  var off=items.filter(function(i){return !i.on}).sort(sortDe),p=el("select","pick");
+  p.setAttribute("aria-label",c+": Artikel aus der Datenbank hinzufügen");
+  p.appendChild(el("option",null,off.length?"+ Aus Datenbank hinzufügen ("+off.length+")":"Alle Artikel sind auf der Liste"));
+  off.forEach(function(i){var o=el("option",null,i.name+(i.note?" ("+i.note+")":""));o.value=i.id;p.appendChild(o)});
+  p.disabled=!off.length;
+  p.onchange=function(){var i=find(+p.value);if(i){i.on=true;i.done=false;save();render()}};
+  s.appendChild(p);
+  list.appendChild(s);
+ });
+ renderDb();upd();
+}
+function find(id){for(var k=0;k<db.items.length;k++)if(db.items[k].id===id)return db.items[k]}
+function renderDb(){
+ dbl.textContent="";
+ CATS.forEach(function(c){
+  var items=db.items.filter(function(i){return i.cat===c}).sort(sortDe);
+  if(!items.length)return;
+  dbl.appendChild(el("h2",null,c));
+  items.forEach(function(i){
+   var r=el("div","dbrow"),x=el("button","del","×");
+   r.appendChild(el("span",null,i.name));
+   x.type="button";x.setAttribute("aria-label",i.name+" aus der Datenbank löschen");
+   x.onclick=function(){if(!confirm("„"+i.name+"“ endgültig aus der Datenbank löschen?"))return;db.items=db.items.filter(function(y){return y!==i});save();render()};
+   r.appendChild(x);dbl.appendChild(r);
+  });
+ });
+}
 function upd(){
- var d=list.querySelectorAll("input:checked").length;
- document.getElementById("count").textContent=d+" von "+n;
- document.getElementById("fill").style.width=(n?100*d/n:0)+"%";
+ var on=db.items.filter(function(i){return i.on}),d=on.filter(function(i){return i.done}).length;
+ document.getElementById("count").textContent=d+" von "+on.length;
+ document.getElementById("fill").style.width=(on.length?100*d/on.length:0)+"%";
 }
 document.getElementById("add").onsubmit=function(e){
  e.preventDefault();
  var inp=document.getElementById("name"),v=inp.value.trim();
  if(!v)return;
- var c={cat:sel.value,name:v};custom.push(c);saveC();addRow(secs[c.cat],[v],c);inp.value="";inp.blur();upd();
+ var ex=db.items.filter(function(i){return i.cat===sel.value&&i.name.toLowerCase()===v.toLowerCase()})[0];
+ if(ex){ex.on=true;ex.done=false}else db.items.push({id:db.next++,cat:sel.value,name:v,note:"",on:true,done:false});
+ save();inp.value="";inp.blur();render();
 };
 document.getElementById("reset").onclick=function(){
- if(!confirm("Alle Haken entfernen?"))return;
- state={};save();list.querySelectorAll("input").forEach(function(c){c.checked=false});upd();
+ if(!confirm("Neuer Einkauf: Alle Haken entfernen? Die Artikel bleiben als Vorschlag auf der Liste, nicht Benötigtes mit × entfernen."))return;
+ db.items.forEach(function(i){i.done=false});save();render();
 };
-upd();
+render();
 if("serviceWorker" in navigator&&location.protocol!=="file:"){navigator.serviceWorker.register("sw.js").catch(function(){})}
 </script>
 </body>
